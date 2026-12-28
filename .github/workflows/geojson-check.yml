@@ -1,0 +1,37 @@
+name: GeoJSON regression check
+on:
+  push:
+    branches: [verify-geojson-insets]
+permissions:
+  contents: read
+jobs:
+  check:
+    if: github.repository == 'jayjay9191/echarts'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 12052fbfb8b4eac8848a118dc2750aded2769153
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: npm ci --no-audit --no-fund
+      - name: Verify failure on upstream
+        run: |
+          git diff --check HEAD^ HEAD
+          git restore --source HEAD^ src/coord/geo/Region.ts
+          if npm test -- --runInBand --coverage=false test/ut/spec/component/geo/geo.test.ts; then exit 1; fi
+      - name: Run fixed regression
+        if: success() || failure()
+        run: |
+          git restore --source HEAD src/coord/geo/Region.ts
+          npm test -- --runInBand --coverage=false test/ut/spec/component/geo/geo.test.ts
+      - run: npm run checktype
+        if: success() || failure()
+      - run: npm run lint
+        if: success() || failure()
+      - run: npm test -- --runInBand --coverage=false
+        if: success() || failure()
